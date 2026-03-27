@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Campamento Elías v112.0 - Gestión Pro</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root { --p: #2b5797; --s: #1e1e1e; --bg: #f0f2f5; --danger: #d83b01; --success: #107c10; --warn: #e67e22; --info: #0078d4; --wa: #25d366; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; }
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--s); display: flex; justify-content: center; align-items: center; z-index: 2000; }
+        .login-card { background: white; padding: 30px; border-radius: 12px; width: 90%; max-width: 350px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        #main-content { display: none; }
+        #timer-display { background: var(--danger); color: white; padding: 5px 12px; border-radius: 20px; font-weight: bold; font-size: 13px; margin-left: auto; border: 1px solid rgba(255,255,255,0.3); }
+        nav { background: var(--s); display: flex; align-items: center; gap: 10px; padding: 10px; position: sticky; top: 0; z-index: 100; flex-wrap: wrap; }
+        .tab-btn { background: #444; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        .tab-btn.active { background: var(--p); }
+        .btn-logout { background: var(--danger) !important; }
+        header { background: var(--p); color: white; padding: 15px; text-align: center; }
+        .content { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .grid-registro { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input, select, textarea { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .btn-reg { background: var(--p); color: white; border: none; padding: 12px; width: 100%; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .recent-item { background: white; padding: 12px; border-radius: 8px; margin-bottom: 8px; border-left: 8px solid var(--p); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+        .stat-card { background: var(--s); color: white; padding: 15px; border-radius: 10px; text-align: center; border-bottom: 4px solid #00ff41; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .status-box { margin: 15px 0; padding: 10px; border-radius: 8px; border: 1px solid #ddd; background: #f9f9f9; }
+        .bg-rojo { background-color: #ffcccc !important; color: #b30000 !important; border: 2px solid #b30000 !important; }
+        .bg-verde { background-color: #ccffcc !important; color: #006600 !important; border: 2px solid #006600 !important; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); overflow-y: auto; }
+        .modal-content { background: white; margin: 2% auto; padding: 25px; width: 90%; max-width: 480px; border-radius: 12px; position: relative; }
+        .receipt-box { border: 2px dashed #333; padding: 15px; font-family: monospace; }
+        .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+        .info-row b { color: #333; }
+        .section-title { background: #eee; padding: 5px 10px; margin-top: 15px; font-weight: bold; font-size: 12px; color: var(--p); border-radius: 4px; }
+        .btn-pdf-mini { padding: 5px 10px; font-size: 12px; cursor: pointer; border-radius: 4px; border: none; color: white; font-weight: bold; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-card">
+        <h2 style="color: var(--p)">Registro Campamento 2026</h2>
+        <p>Campamento Reforma Los 12</p>
+        <input type="text" id="user-input" placeholder="Usuario">
+        <input type="password" id="pass-input" placeholder="Contraseña">
+        <button class="btn-reg" onclick="validarAcceso()">ENTRAR</button>
+    </div>
+</div>
+
+<div id="main-content">
+    <nav>
+        <button id="n-reg" class="tab-btn active" onclick="verPagina('reg')">📝 REGISTRO</button>
+        <button id="n-lista" class="tab-btn" onclick="verPagina('lista')">👥 LISTADO Y PAGOS</button>
+        <button id="n-fisico" class="tab-btn" onclick="verPagina('fisico')">🏃 ACTIVIDAD FÍSICA</button>
+        <div id="timer-display">💾 Respaldo en: 05:00</div>
+        <button class="tab-btn btn-logout" onclick="cerrarSesion()">🔒 SALIR</button>
+    </nav>
+
+    <header><h1>🏕️ GESTIÓN DE CAMPAMENTO</h1></header>
+
+    <div class="content">
+        <div id="pag-reg" class="page active">
+            <div class="grid-registro">
+                <div class="card">
+                    <h3>Inscripción de Cliente</h3>
+                    <div style="display:flex; gap:10px;"><input type="text" id="n" placeholder="Nombres *"><input type="text" id="a" placeholder="Apellidos *"></div>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="e" placeholder="Edad">
+                        <select id="talla">
+                            <option value="">-- Seleccionar Talla --</option>
+                            <option value="14">Talla 14</option>
+                            <option value="16">Talla 16</option>
+                            <option value="S">Talla S</option>
+                            <option value="M">Talla M</option>
+                            <option value="L">Talla L</option>
+                            <option value="XL">Talla XL</option>
+                            <option value="XXL">Talla XXL</option>
+                        </select>
+                    </div>
+                    <input type="email" id="email" placeholder="Correo Electrónico">
+                    <div style="display:flex; gap:10px;"><input type="tel" id="t" placeholder="Teléfono"><input type="text" id="ciu" placeholder="Ciudad"></div>
+                    <input type="text" id="ig" placeholder="Iglesia">
+                    <textarea id="m" placeholder="Salud / Alergias"></textarea>
+                    <select id="fisico"><option value="SI">Apto para ejercicio</option><option value="NO">Limitado / No apto</option></select>
+                    <select id="metodo" onchange="toggleRef('ref-box', 'metodo')"><option value="EFECTIVO">Efectivo</option><option value="PAGO MOVIL">Pago Móvil</option></select>
+                    <div id="ref-box" style="display:none;"><input type="text" id="ref" placeholder="Referencia"></div>
+                    <input type="number" id="p" placeholder="Monto $">
+                    <div class="status-box">
+                        <label style="font-weight:bold;">🎟️ ENTRADA ENTREGADA?</label>
+                        <select id="entrada" class="bg-rojo" onchange="actualizarColorEntrada('entrada')">
+                            <option value="NO">❌ NO</option><option value="SI">✅ SÍ</option>
+                        </select>
+                    </div>
+                    <button class="btn-reg" onclick="guardarNuevo()">💾 GUARDAR REGISTRO</button>
+                </div>
+                <div class="recent-sidebar">
+                    <h4>✨ ÚLTIMOS REGISTRADOS</h4>
+                    <div id="mini-lista"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="pag-lista" class="page">
+            <div class="stats-grid">
+                <div class="stat-card"><p>INSCRITOS</p><h2 id="st-t">0</h2></div>
+                <div class="stat-card"><p>TOTAL $</p><h2 id="st-total">$ 0.00</h2></div>
+                <div class="stat-card"><p>EFECTIVO</p><h2 id="st-e">$ 0.00</h2></div>
+                <div class="stat-card"><p>P. MÓVIL</p><h2 id="st-m">$ 0.00</h2></div>
+            </div>
+            <div class="card">
+                <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap: wrap;">
+                    <input type="text" id="bus" placeholder="🔍 Buscar cliente..." onkeyup="filtrar()" style="flex:1; min-width: 200px; margin:0;">
+                    <button onclick="exportarExcelCompleto()" style="background:var(--success); color:white; border:none; padding:10px 15px; border-radius:6px; cursor:pointer; font-weight:bold;">📊 EXCEL FULL</button>
+                    <button onclick="exportarPDFCompleto()" style="background:var(--danger); color:white; border:none; padding:10px 15px; border-radius:6px; cursor:pointer; font-weight:bold;">📕 REPORTE PDF</button>
+                </div>
+                <table>
+                    <thead><tr><th>CLIENTE</th><th>MONTO</th><th>ACCIONES</th></tr></thead>
+                    <tbody id="tabla-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="pag-fisico" class="page">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3 style="color:var(--success)">🏃 APTOS</h3>
+                        <button class="btn-pdf-mini" style="background:var(--success)" onclick="exportarPDFFisico('SI')">📥 Descargar PDF</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Nombre y Apellido</th><th>Edad</th><th>Iglesia</th></tr></thead>
+                        <tbody id="lista-si-fisico"></tbody>
+                    </table>
+                </div>
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3 style="color:var(--danger)">🛑 NO APTOS</h3>
+                        <button class="btn-pdf-mini" style="background:var(--danger)" onclick="exportarPDFFisico('NO')">📥 Descargar PDF</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Nombre y Apellido</th><th>Edad</th><th>Iglesia</th></tr></thead>
+                        <tbody id="lista-no-fisico"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modalVista" class="modal"><div class="modal-content"><h2 id="v-nombre" style="color:var(--p); margin-bottom:5px;"></h2><p id="v-fecha" style="font-size:11px; color:#666; margin:0 0 15px 0;"></p><div class="section-title">DATOS PERSONALES</div><div class="info-row"><span>Edad:</span> <b id="v-edad"></b></div><div class="info-row"><span>Talla de Camisa:</span> <b id="v-talla" style="color:var(--danger)"></b></div><div class="info-row"><span>Teléfono:</span> <b id="v-tel"></b></div><div class="info-row"><span>Correo:</span> <b id="v-email"></b></div><div class="info-row"><span>Ciudad:</span> <b id="v-ciu"></b></div><div class="info-row"><span>Iglesia:</span> <b id="v-ig"></b></div><div class="section-title">SALUD Y CONDICIÓN</div><div class="info-row"><span>Apto Físico:</span> <b id="v-fisico"></b></div><div class="info-row" style="flex-direction:column; align-items:flex-start;"><span>Observaciones Médicas:</span><b id="v-med" style="margin-top:5px; color:var(--danger)"></b></div><div class="section-title">PAGO Y LOGÍSTICA</div><div class="info-row"><span>Monto Pagado:</span> <b id="v-monto"></b></div><div class="info-row"><span>Método:</span> <b id="v-metodo"></b></div><div class="info-row"><span>Referencia:</span> <b id="v-ref"></b></div><div class="info-row"><span>¿Entrada Entregada?:</span> <b id="v-entrada"></b></div><button class="btn-reg" onclick="cerrarModal('modalVista')">CERRAR FICHA</button></div></div>
+
+<div id="modalEditar" class="modal"><div class="modal-content"><h3 style="color:var(--p); border-bottom: 2px solid var(--p); margin-top:0;">📝 Editar Cliente</h3><input type="hidden" id="ed-id"><input type="hidden" id="ed-ts"><div style="display:flex; gap:5px;"><input type="text" id="ed-n" placeholder="Nombres"><input type="text" id="ed-a" placeholder="Apellidos"></div><div style="display:flex; gap:5px;"><input type="number" id="ed-e" placeholder="Edad">
+<select id="ed-talla"><option value="14">14</option><option value="16">16</option><option value="S">S</option><option value="M">M</option><option value="L">L</option><option value="XL">XL</option><option value="XXL">XXL</option></select></div><input type="email" id="ed-email" placeholder="Correo"><div style="display:flex; gap:5px;"><input type="tel" id="ed-t" placeholder="Teléfono"><input type="text" id="ed-ciu" placeholder="Ciudad"></div><input type="text" id="ed-ig" placeholder="Iglesia"><textarea id="ed-m" placeholder="Salud"></textarea><select id="ed-fisico"><option value="SI">Apto</option><option value="NO">No apto</option></select><select id="ed-metodo" onchange="toggleRef('ed-ref-box', 'ed-metodo')"><option value="EFECTIVO">Efectivo</option><option value="PAGO MOVIL">Pago Móvil</option></select><div id="ed-ref-box" style="display:none;"><input type="text" id="ed-ref" placeholder="Referencia"></div><input type="number" id="ed-p" placeholder="Monto $"><div class="status-box"><label style="font-weight:bold;">🎟️ ENTRADA ENTREGADA?</label><select id="ed-entrada" onchange="actualizarColorEntrada('ed-entrada')"><option value="NO">❌ NO</option><option value="SI">✅ SÍ</option></select></div><button class="btn-reg" onclick="actualizarDatos()">💾 ACTUALIZAR</button><button class="btn-reg" style="background:#666" onclick="cerrarModal('modalEditar')">CANCELAR</button></div></div>
+
+<div id="modalRecibo" class="modal"><div class="modal-content"><div id="area-recibo" class="receipt-box"><h3 style="text-align:center;">CAMPAMENTO ELÍAS</h3><div class="info-row"><span>Cliente:</span> <b id="rec-cliente"></b></div><div class="info-row"><span>Monto:</span> <b id="rec-monto"></b></div><div class="info-row"><span>Referencia:</span> <b id="rec-ref"></b></div></div><button class="btn-reg" style="background:var(--wa)" onclick="enviarWhatsApp()">💬 WHATSAPP</button><button class="btn-reg" style="background:#666" onclick="cerrarModal('modalRecibo')">CERRAR</button></div></div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://campamento-cea08-default-rtdb.firebaseio.com/" };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let clienteSel = null;
+    let timerSegundos = 300; // 5 MINUTOS (300 segundos)
+
+    // --- TEMPORIZADOR DE 5 MINUTOS CON RESPALDO FULL ---
+    function iniciarTemporizador() {
+        const display = document.getElementById('timer-display');
+        setInterval(() => {
+            let mins = Math.floor(timerSegundos / 60);
+            let segs = timerSegundos % 60;
+            display.innerText = `💾 Respaldo en: ${mins < 10 ? '0' : ''}${mins}:${segs < 10 ? '0' : ''}${segs}`;
+            
+            if (timerSegundos <= 0) { 
+                console.log("Iniciando respaldo automático de seguridad...");
+                exportarPDFCompleto(true); 
+                timerSegundos = 300; // Reset a 5 min
+            }
+            timerSegundos--;
+        }, 1000);
+    }
+
+    // --- EXPORTACIÓN PDF CON TODA LA INFORMACIÓN ---
+    function exportarPDFCompleto(esAutomatico = false) {
+        const { jsPDF } = window.jspdf;
+        // Modo 'l' (Landscape/Horizontal) para que quepan todos los datos
+        const doc = new jsPDF('l', 'mm', 'a4');
+        
+        db.ref('campamento').once('value', snap => {
+            const data = snap.val();
+            if(!data) return;
+
+            // Mapeo de TODOS los campos del cliente
+            const rows = Object.values(data).map((p, i) => [
+                i + 1, 
+                `${p.nombre} ${p.apellido}`,
+                p.edad || '-',
+                p.talla || '-',
+                p.tel || '-',
+                p.ciudad || '-',
+                p.iglesia || '-',
+                p.med || 'N/A',
+                p.fisico,
+                `$${p.monto}`,
+                p.metodo,
+                p.referencia || '-',
+                p.entrada
+            ]);
+
+            doc.setFontSize(16);
+            const titulo = esAutomatico ? "RESPALDO AUTOMÁTICO (5 MIN) - CAMPAMENTO 2026" : "REPORTE MAESTRO COMPLETO - CAMPAMENTO 2026";
+            doc.text(titulo, 14, 15);
+            doc.setFontSize(9);
+            doc.text(`Fecha de exportación: ${new Date().toLocaleString()}`, 14, 22);
+
+            doc.autoTable({ 
+                startY: 28, 
+                head: [['#', 'Nombre Completo', 'E.', 'Talla', 'Tel.', 'Ciudad', 'Iglesia', 'Salud/Alergias', 'Fis.', '$', 'Met.', 'Ref.', 'Ent.']], 
+                body: rows, 
+                headStyles: { fillColor: [43, 87, 151], fontSize: 7 },
+                styles: { fontSize: 7, cellPadding: 2 },
+                columnStyles: {
+                    1: { cellWidth: 35 }, // Nombre
+                    7: { cellWidth: 30 }  // Salud
+                }
+            });
+
+            const nombreArch = esAutomatico ? `AUTO_Respaldo_5min_${Date.now()}.pdf` : `Reporte_General_${Date.now()}.pdf`;
+            doc.save(nombreArch);
+        });
+    }
+
+    function exportarExcelCompleto() {
+        db.ref('campamento').once('value', snap => {
+            const data = snap.val();
+            if(!data) return alert("No hay datos");
+            const rows = Object.values(data).map(p => ({
+                "Fecha": new Date(p.timestamp).toLocaleString(),
+                "Nombre": p.nombre,
+                "Apellido": p.apellido,
+                "Edad": p.edad || '-',
+                "Talla": p.talla || '-',
+                "Teléfono": p.tel || '-',
+                "Email": p.email || '-',
+                "Ciudad": p.ciudad || '-',
+                "Iglesia": p.iglesia || '-',
+                "Salud/Alergias": p.med || 'Ninguna',
+                "Apto Físico": p.fisico,
+                "Monto": p.monto,
+                "Método": p.metodo,
+                "Referencia": p.referencia,
+                "Entrada Entregada": p.entrada
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "ListaCompleta");
+            XLSX.writeFile(wb, `Campamento_Full_${Date.now()}.xlsx`);
+        });
+    }
+
+    function exportarPDFFisico(tipo) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const titulo = tipo === 'SI' ? "LISTADO APTOS - ACTIVIDAD FÍSICA" : "LISTADO NO APTOS - ACTIVIDAD FÍSICA";
+        const color = tipo === 'SI' ? [16, 124, 16] : [216, 59, 1];
+
+        db.ref('campamento').once('value', snap => {
+            const data = snap.val();
+            if(!data) return alert("No hay datos");
+            const filtrados = Object.values(data).filter(p => p.fisico === tipo).map((p, i) => [
+                i + 1, p.nombre, p.apellido, p.edad || '-', p.iglesia || '-'
+            ]);
+
+            doc.setFontSize(16);
+            doc.setTextColor(color[0], color[1], color[2]);
+            doc.text(titulo, 14, 15);
+            doc.autoTable({
+                startY: 25,
+                head: [['#', 'Nombre', 'Apellido', 'Edad', 'Iglesia']],
+                body: filtrados,
+                headStyles: { fillColor: color }
+            });
+            doc.save(`Lista_Fisico_${tipo}_${Date.now()}.pdf`);
+        });
+    }
+
+    // --- LÓGICA DE APLICACIÓN ---
+    function validarAcceso() {
+        const u = document.getElementById('user-input').value;
+        const p = document.getElementById('pass-input').value;
+        if(u === "Adaimar" && p === "Arca1258") {
+            document.getElementById('login-screen').style.display = "none";
+            document.getElementById('main-content').style.display = "block";
+            localStorage.setItem('camp_login', 'true');
+            iniciarTemporizador();
+        } else { alert("Credenciales incorrectas"); }
+    }
+
+    function cerrarSesion() { localStorage.removeItem('camp_login'); location.reload(); }
+    if(localStorage.getItem('camp_login') === 'true') {
+        document.getElementById('login-screen').style.display = "none";
+        document.getElementById('main-content').style.display = "block";
+        iniciarTemporizador();
+    }
+
+    function verPagina(p) {
+        document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('pag-'+p).classList.add('active');
+        document.getElementById('n-'+p).classList.add('active');
+    }
+
+    function toggleRef(boxId, selId) { document.getElementById(boxId).style.display = (document.getElementById(selId).value === "PAGO MOVIL") ? "block" : "none"; }
+    function actualizarColorEntrada(id) { const sel = document.getElementById(id); sel.className = (sel.value === "SI") ? "bg-verde" : "bg-rojo"; }
+    function cerrarModal(id) { document.getElementById(id).style.display = "none"; }
+
+    function guardarNuevo() {
+        const n = document.getElementById('n').value.trim();
+        if(!n) return alert("Ingresa al menos el nombre");
+        const id = Date.now().toString();
+        const datos = {
+            nombre: n, apellido: document.getElementById('a').value,
+            email: document.getElementById('email').value, edad: document.getElementById('e').value,
+            talla: document.getElementById('talla').value,
+            tel: document.getElementById('t').value, ciudad: document.getElementById('ciu').value,
+            iglesia: document.getElementById('ig').value, med: document.getElementById('m').value,
+            fisico: document.getElementById('fisico').value, metodo: document.getElementById('metodo').value,
+            referencia: document.getElementById('ref').value || "S/N", monto: parseFloat(document.getElementById('p').value) || 0,
+            entrada: document.getElementById('entrada').value, timestamp: Date.now()
+        };
+        db.ref('campamento/' + id).set(datos).then(() => { alert("✅ Guardado"); limpiarRegistro(); });
+    }
+
+    function verDetalles(id) {
+        db.ref('campamento/'+id).once('value', snap => {
+            const p = snap.val();
+            document.getElementById('v-nombre').innerText = `${p.nombre} ${p.apellido}`;
+            document.getElementById('v-fecha').innerText = `Registrado el: ${new Date(p.timestamp).toLocaleString()}`;
+            document.getElementById('v-edad').innerText = `${p.edad || '---'} años`;
+            document.getElementById('v-talla').innerText = p.talla || 'No asignada';
+            document.getElementById('v-tel').innerText = p.tel || '---';
+            document.getElementById('v-email').innerText = p.email || '---';
+            document.getElementById('v-ciu').innerText = p.ciudad || '---';
+            document.getElementById('v-ig').innerText = p.iglesia || '---';
+            document.getElementById('v-fisico').innerText = p.fisico === "SI" ? "✅ APTO" : "🛑 NO APTO";
+            document.getElementById('v-med').innerText = p.med || 'Ninguna';
+            document.getElementById('v-monto').innerText = `$ ${p.monto.toFixed(2)}`;
+            document.getElementById('v-metodo').innerText = p.metodo;
+            document.getElementById('v-ref').innerText = p.referencia;
+            document.getElementById('v-entrada').innerText = p.entrada === "SI" ? "✅ ENTREGADA" : "❌ PENDIENTE";
+            document.getElementById('modalVista').style.display = "block";
+        });
+    }
+
+    function editar(id) {
+        db.ref('campamento/'+id).once('value', snap => {
+            const p = snap.val();
+            document.getElementById('ed-id').value = id;
+            document.getElementById('ed-ts').value = p.timestamp;
+            document.getElementById('ed-n').value = p.nombre; document.getElementById('ed-a').value = p.apellido;
+            document.getElementById('ed-email').value = p.email || ""; document.getElementById('ed-e').value = p.edad;
+            document.getElementById('ed-talla').value = p.talla || "";
+            document.getElementById('ed-t').value = p.tel; document.getElementById('ed-ciu').value = p.ciudad;
+            document.getElementById('ed-ig').value = p.iglesia || ""; document.getElementById('ed-m').value = p.med;
+            document.getElementById('ed-fisico').value = p.fisico; document.getElementById('ed-metodo').value = p.metodo;
+            document.getElementById('ed-p').value = p.monto; document.getElementById('ed-ref').value = p.referencia;
+            document.getElementById('ed-entrada').value = p.entrada || "NO";
+            toggleRef('ed-ref-box', 'ed-metodo');
+            actualizarColorEntrada('ed-entrada');
+            document.getElementById('modalEditar').style.display = "block";
+        });
+    }
+
+    function actualizarDatos() {
+        const id = document.getElementById('ed-id').value;
+        const datos = {
+            nombre: document.getElementById('ed-n').value, apellido: document.getElementById('ed-a').value,
+            email: document.getElementById('ed-email').value, edad: document.getElementById('ed-e').value,
+            talla: document.getElementById('ed-talla').value,
+            tel: document.getElementById('ed-t').value, ciudad: document.getElementById('ciu').value,
+            iglesia: document.getElementById('ed-ig').value, med: document.getElementById('ed-m').value,
+            fisico: document.getElementById('ed-fisico').value, metodo: document.getElementById('ed-metodo').value,
+            referencia: document.getElementById('ed-ref').value || "S/N", monto: parseFloat(document.getElementById('ed-p').value) || 0,
+            entrada: document.getElementById('ed-entrada').value, timestamp: parseInt(document.getElementById('ed-ts').value)
+        };
+        db.ref('campamento/'+id).update(datos).then(() => { alert("✅ Actualizado"); cerrarModal('modalEditar'); });
+    }
+
+    db.ref('campamento').on('value', snap => {
+        const data = snap.val();
+        const tabla = document.getElementById('tabla-body');
+        const mini = document.getElementById('mini-lista');
+        const lSi = document.getElementById('lista-si-fisico');
+        const lNo = document.getElementById('lista-no-fisico');
+        if(!tabla) return;
+        
+        tabla.innerHTML = ""; mini.innerHTML = ""; lSi.innerHTML = ""; lNo.innerHTML = "";
+        let tT = 0, tD = 0, tE = 0, tM = 0; let arr = [];
+        
+        if(data) {
+            Object.keys(data).forEach(k => {
+                const p = data[k]; const m = parseFloat(p.monto) || 0;
+                tT++; tD += m; if(p.metodo === "EFECTIVO") tE += m; else tM += m;
+                arr.push({id: k, ...p, m});
+                const rowFisico = `<tr><td>${p.nombre} ${p.apellido}</td><td>${p.edad || '-'}</td><td>${p.iglesia || '-'}</td></tr>`;
+                if(p.fisico === "SI") lSi.innerHTML += rowFisico; 
+                else lNo.innerHTML += rowFisico;
+            });
+            arr.sort((a,b) => b.timestamp - a.timestamp);
+            let count = tT;
+            arr.forEach(p => {
+                tabla.innerHTML += `<tr><td><b>${p.nombre} ${p.apellido}</b></td><td>$${p.m.toFixed(2)}</td><td><button onclick="verDetalles('${p.id}')" style="background:var(--info); color:white; border:none; padding:5px; border-radius:4px; cursor:pointer;">👁️</button><button onclick="abrirRecibo('${p.id}')" style="background:var(--success); color:white; border:none; padding:5px; border-radius:4px; cursor:pointer;">🎫</button><button onclick="editar('${p.id}')" style="background:var(--warn); color:white; border:none; padding:5px; border-radius:4px; cursor:pointer;">✏️</button><button onclick="borrar('${p.id}')" style="background:var(--danger); color:white; border:none; padding:5px; border-radius:4px; cursor:pointer;">🗑️</button></td></tr>`;
+                const sTxt = p.entrada === "SI" ? `<span style="color:var(--success); font-weight:bold;"> (SÍ)</span>` : `<span style="color:var(--danger); font-weight:bold;"> (NO)</span>`;
+                mini.innerHTML += `<div class="recent-item"><b>${count}. ${p.nombre}</b>${sTxt}</div>`;
+                count--;
+            });
+        }
+        document.getElementById('st-t').innerText = tT; document.getElementById('st-total').innerText = "$ " + tD.toFixed(2);
+        document.getElementById('st-e').innerText = "$ " + tE.toFixed(2); document.getElementById('st-m').innerText = "$ " + tM.toFixed(2);
+    });
+
+    function abrirRecibo(id) {
+        db.ref('campamento/'+id).once('value', snap => {
+            const p = snap.val(); clienteSel = p;
+            document.getElementById('rec-cliente').innerText = `${p.nombre} ${p.apellido}`;
+            document.getElementById('rec-monto').innerText = `$ ${p.monto}`;
+            document.getElementById('rec-ref').innerText = p.referencia;
+            document.getElementById('modalRecibo').style.display = "block";
+        });
+    }
+
+    function enviarWhatsApp() {
+        const txt = encodeURIComponent(`*RECIBO CAMPAMENTO*\nCliente: ${clienteSel.nombre}\nMonto: $${clienteSel.monto}\nTalla: ${clienteSel.talla}\nEstado: ${clienteSel.entrada === "SI" ? "Entrada Entregada" : "Pago Recibido"}`);
+        window.open(`https://wa.me/${clienteSel.tel.replace(/\D/g,'')}?text=${txt}`, '_blank');
+    }
+
+    function limpiarRegistro() { document.querySelectorAll('#pag-reg input, #pag-reg textarea, #pag-reg select').forEach(i => i.value = ""); }
+    function borrar(id) { if(confirm("¿Eliminar?")) db.ref('campamento/'+id).remove(); }
+    function filtrar() {
+        let v = document.getElementById('bus').value.toLowerCase();
+        document.querySelectorAll('#tabla-body tr').forEach(r => r.style.display = r.innerText.toLowerCase().includes(v) ? "" : "none");
+    }
+</script>
+
+</body>
+</html>
